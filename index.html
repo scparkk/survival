@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>무빙 마스터</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap');
+
+  :root{
+    --bg:#0a0d14;
+    --bg2:#111826;
+    --player:#4fe3d4;
+    --player-glow:rgba(79,227,212,0.55);
+    --proj:#7ef9ff;
+    --proj-core:#eafeff;
+    --proj-edge:#1e6fff;
+    --proj-glow:rgba(70,200,255,0.75);
+    --zone-warn:#b967ff;
+    --zone-active:#f0c1ff;
+    --text:#e8ecf3;
+    --text-dim:#7c8699;
+    --danger:#ff4f6e;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    width:100%; height:100%; overflow:hidden;
+    background:var(--bg);
+    font-family:'Rajdhani',sans-serif;
+    color:var(--text);
+  }
+  #app{position:relative; width:100vw; height:100vh;}
+  canvas{display:block; background:radial-gradient(circle at 50% 45%, #131b2b 0%, #0a0d14 70%);}
+
+  .overlay{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    background:radial-gradient(circle at 50% 40%, rgba(20,26,40,0.85), rgba(6,8,13,0.96));
+    backdrop-filter: blur(2px);
+    z-index:10;
+    gap:18px;
+    padding:24px;
+  }
+  .hidden{display:none !important;}
+
+  .eyebrow{
+    font-family:'Orbitron',sans-serif;
+    font-size:12px;
+    letter-spacing:6px;
+    color:var(--zone-warn);
+    text-transform:uppercase;
+  }
+  h1{
+    font-family:'Orbitron',sans-serif;
+    font-size:clamp(32px,6vw,58px);
+    font-weight:900;
+    letter-spacing:2px;
+    color:var(--text);
+    text-shadow:0 0 24px var(--player-glow);
+  }
+  .over-title{
+    font-family:'Orbitron',sans-serif;
+    font-size:clamp(26px,5vw,40px);
+    font-weight:900;
+    color:var(--danger);
+    text-shadow:0 0 20px rgba(255,79,110,0.5);
+  }
+  .desc{
+    max-width:460px;
+    color:var(--text-dim);
+    font-size:17px;
+    line-height:1.6;
+  }
+  .desc b{color:var(--text); font-weight:700;}
+
+  .stat-row{
+    display:flex; gap:28px; margin-top:6px;
+  }
+  .stat{
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .stat .num{
+    font-family:'Orbitron',sans-serif;
+    font-size:34px;
+    font-weight:700;
+    color:var(--player);
+  }
+  .stat .label{
+    font-size:12px;
+    letter-spacing:3px;
+    color:var(--text-dim);
+    text-transform:uppercase;
+  }
+  .stat.best .num{color:var(--zone-warn);}
+  .new-best{
+    font-family:'Orbitron',sans-serif;
+    font-size:14px;
+    letter-spacing:4px;
+    color:#ffd76b;
+    text-shadow:0 0 14px rgba(255,215,107,0.6);
+    animation:pulse 1s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+  button{
+    font-family:'Orbitron',sans-serif;
+    font-size:16px;
+    letter-spacing:3px;
+    font-weight:700;
+    color:#06121a;
+    background:linear-gradient(135deg,var(--player),#8affef);
+    border:none;
+    padding:16px 40px;
+    border-radius:4px;
+    cursor:pointer;
+    text-transform:uppercase;
+    box-shadow:0 0 30px var(--player-glow);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  button:hover{transform:translateY(-2px); box-shadow:0 0 40px var(--player-glow);}
+  button:active{transform:translateY(0px);}
+
+  .nickname-row{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    margin-top:2px;
+  }
+  .nickname-row input{
+    font-family:'Rajdhani',sans-serif;
+    font-size:18px;
+    font-weight:600;
+    letter-spacing:2px;
+    text-align:center;
+    color:var(--text);
+    background:rgba(20,26,40,0.75);
+    border:1.5px solid rgba(79,227,212,0.4);
+    border-radius:6px;
+    padding:10px 16px;
+    width:220px;
+    outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .nickname-row input::placeholder{ color:var(--text-dim); letter-spacing:1px; }
+  .nickname-row input:focus{
+    border-color:var(--player);
+    box-shadow:0 0 16px var(--player-glow);
+  }
+  .nickname-row .hint{
+    font-size:11px; letter-spacing:2px; color:var(--text-dim); text-transform:uppercase;
+  }
+
+  .leaderboard{
+    width:min(360px, 82vw);
+    max-height:220px;
+    background:rgba(15,20,32,0.7);
+    border:1px solid rgba(79,227,212,0.25);
+    border-radius:8px;
+    padding:12px 14px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .lb-title{
+    font-family:'Orbitron',sans-serif;
+    font-size:13px;
+    letter-spacing:3px;
+    color:var(--zone-warn);
+    text-transform:uppercase;
+    text-align:center;
+  }
+  .lb-list{
+    display:flex; flex-direction:column; gap:5px;
+    overflow-y:auto;
+    max-height:150px;
+    padding-right:2px;
+  }
+  .lb-list::-webkit-scrollbar{ width:5px; }
+  .lb-list::-webkit-scrollbar-thumb{ background:rgba(79,227,212,0.35); border-radius:4px; }
+  .lb-empty{
+    font-size:13px; color:var(--text-dim); text-align:center; padding:10px 0;
+  }
+  .lb-row{
+    display:grid;
+    grid-template-columns:26px 1fr auto;
+    align-items:center;
+    gap:8px;
+    padding:5px 8px;
+    border-radius:5px;
+    font-size:14px;
+    background:rgba(255,255,255,0.02);
+  }
+  .lb-row.me{
+    background:rgba(79,227,212,0.14);
+    border:1px solid rgba(79,227,212,0.4);
+  }
+  .lb-rank{
+    font-family:'Orbitron',sans-serif;
+    font-weight:700;
+    font-size:13px;
+    color:var(--text-dim);
+    text-align:center;
+  }
+  .lb-row:nth-child(1) .lb-rank{ color:#ffd76b; }
+  .lb-row:nth-child(2) .lb-rank{ color:#d7dbe4; }
+  .lb-row:nth-child(3) .lb-rank{ color:#e0a672; }
+  .lb-name{
+    text-align:left;
+    color:var(--text);
+    font-weight:600;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .lb-time{
+    font-family:'Orbitron',sans-serif;
+    font-size:13px;
+    color:var(--player);
+    font-variant-numeric:tabular-nums;
+  }
+  .lb-reset{
+    align-self:center;
+    margin-top:2px;
+    background:none;
+    border:none;
+    color:var(--text-dim);
+    font-family:'Rajdhani',sans-serif;
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-decoration:underline;
+    cursor:pointer;
+    padding:2px 6px;
+    transition:color .15s ease;
+  }
+  .lb-reset:hover{ color:#ff6b6b; }
+
+  #hud{
+    position:absolute; top:22px; left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    z-index:5; pointer-events:none;
+  }
+  #hud .time{
+    font-family:'Orbitron',sans-serif;
+    font-size:38px;
+    font-weight:900;
+    color:var(--text);
+    text-shadow:0 0 16px rgba(255,255,255,0.15);
+    font-variant-numeric:tabular-nums;
+  }
+  #hud .sub{
+    font-size:11px; letter-spacing:4px; color:var(--text-dim); text-transform:uppercase;
+  }
+  #danger-ring{
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    width:150px; height:150px; z-index:4; pointer-events:none;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <svg id="danger-ring" viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="68" fill="none" stroke="#1c2536" stroke-width="4"/>
+    <circle id="dangerArc" cx="75" cy="75" r="68" fill="none" stroke="url(#dgrad)" stroke-width="4"
+            stroke-linecap="round" stroke-dasharray="427" stroke-dashoffset="427"
+            transform="rotate(-90 75 75)"/>
+    <defs>
+      <linearGradient id="dgrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#4fe3d4"/>
+        <stop offset="100%" stop-color="#ff4f6e"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div id="hud" class="hidden">
+    <div class="time" id="hudTime">0.0</div>
+    <div class="sub">생존 시간(초)</div>
+  </div>
+
+  <div id="startScreen" class="overlay">
+    <div class="eyebrow">사방에서 쏟아지는 공격</div>
+    <h1>무빙 마스터</h1>
+    <p class="desc">
+      마우스 <b>우클릭</b>으로 캐릭터를 이동시켜 공격을 피하세요.<br>
+      처음엔 투사체만 날아오다가, <b>5초</b> 후 궁극기형 <b>원형 장판 공격</b>이,
+      <b>10초</b> 후 <b>직선 레이저 공격</b>이 추가로 등장합니다.<br>
+      이후부터는 세 공격이 무작위 타이밍으로 동시에 쏟아집니다.
+    </p>
+    <div class="nickname-row">
+      <input id="nicknameInput" type="text" maxlength="10" placeholder="닉네임을 입력하세요" autocomplete="off" />
+      <div class="hint">리더보드에 표시될 이름이에요</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat best">
+        <div class="num" id="bestTimeStart">0.0</div>
+        <div class="label">내 최고 기록(초)</div>
+      </div>
+    </div>
+    <button id="startBtn">시작</button>
+  </div>
+
+  <div id="gameOverScreen" class="overlay hidden">
+    <div class="eyebrow" id="goEyebrow">쓰러짐</div>
+    <div class="over-title">생존 종료</div>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="num" id="finalTime">0.0</div>
+        <div class="label">생존 시간(초)</div>
+      </div>
+      <div class="stat best">
+        <div class="num" id="bestTimeEnd">0.0</div>
+        <div class="label">최고 기록(초)</div>
+      </div>
+    </div>
+    <div class="new-best hidden" id="newBestTag">★ 신기록 달성 ★</div>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 리더보드</div>
+      <div class="lb-list" id="lbList"></div>
+      <button id="resetLbBtn" class="lb-reset">리더보드 초기화</button>
+    </div>
+    <button id="retryBtn">처음으로</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const app = document.getElementById('app');
+  const startScreen = document.getElementById('startScreen');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const hud = document.getElementById('hud');
+  const hudTime = document.getElementById('hudTime');
+  const bestTimeStartEl = document.getElementById('bestTimeStart');
+  const bestTimeEndEl = document.getElementById('bestTimeEnd');
+  const finalTimeEl = document.getElementById('finalTime');
+  const newBestTag = document.getElementById('newBestTag');
+  const startBtn = document.getElementById('startBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const dangerArc = document.getElementById('dangerArc');
+  const nicknameInput = document.getElementById('nicknameInput');
+  const lbList = document.getElementById('lbList');
+  const resetLbBtn = document.getElementById('resetLbBtn');
+  const ARC_LEN = 427;
+
+  const LAST_NICK_KEY = 'moving_master_last_nickname';
+  const LB_PREFIX = 'moving_master_lb_';
+  let currentNickname = '플레이어';
+
+  function nickKey(name){
+    let k = name.normalize('NFC').replace(/\s+/g,'_').replace(/["'\\\/]/g,'').slice(0,60);
+    if(!k) k = 'player';
+    return LB_PREFIX + k;
+  }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function fetchNicknameBest(name){
+    try{
+      const raw = localStorage.getItem(nickKey(name));
+      if(raw){
+        const parsed = JSON.parse(raw);
+        return parsed.time || 0;
+      }
+    }catch(e){ /* no record yet */ }
+    return 0;
+  }
+
+  async function saveNicknameRecord(name, time){
+    const prevBest = await fetchNicknameBest(name);
+    let isNew = false;
+    if(time > prevBest){
+      isNew = true;
+      try{
+        localStorage.setItem(nickKey(name), JSON.stringify({name, time}));
+      }catch(e){ /* best-effort */ }
+    }
+    return { isNew, best: isNew ? time : prevBest };
+  }
+
+  async function fetchLeaderboard(limit){
+    try{
+      const entries = [];
+      for(let i=0;i<localStorage.length;i++){
+        const k = localStorage.key(i);
+        if(!k || !k.startsWith(LB_PREFIX)) continue;
+        try{
+          const parsed = JSON.parse(localStorage.getItem(k));
+          if(parsed && typeof parsed.time === 'number'){
+            entries.push({ name: parsed.name || '???', time: parsed.time });
+          }
+        }catch(e){ /* skip broken entry */ }
+      }
+      entries.sort((a,b) => b.time - a.time);
+      return entries.slice(0, limit);
+    }catch(e){
+      return [];
+    }
+  }
+
+  async function clearLeaderboard(){
+    try{
+      const keysToRemove = [];
+      for(let i=0;i<localStorage.length;i++){
+        const k = localStorage.key(i);
+        if(k && k.startsWith(LB_PREFIX)) keysToRemove.push(k);
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    }catch(e){ /* best-effort */ }
+  }
+
+  function renderLeaderboard(entries){
+    lbList.innerHTML = '';
+    if(!entries || entries.length === 0){
+      lbList.innerHTML = '<div class="lb-empty">아직 기록이 없습니다</div>';
+      return;
+    }
+    entries.forEach((e,i)=>{
+      const row = document.createElement('div');
+      row.className = 'lb-row' + (e.name === currentNickname ? ' me' : '');
+      row.innerHTML = `<span class="lb-rank">${i+1}</span><span class="lb-name">${escapeHtml(e.name)}</span><span class="lb-time">${e.time.toFixed(1)}s</span>`;
+      lbList.appendChild(row);
+    });
+  }
+
+  async function loadLastNickname(){
+    try{
+      const v = localStorage.getItem(LAST_NICK_KEY);
+      if(v) nicknameInput.value = v;
+    }catch(e){ /* first visit */ }
+  }
+  async function saveLastNickname(name){
+    try{ localStorage.setItem(LAST_NICK_KEY, name); }catch(e){ /* best-effort */ }
+  }
+
+  let nickDebounceTimer = null;
+  async function refreshStartBest(){
+    const name = nicknameInput.value.trim();
+    if(!name){ bestTimeStartEl.textContent = '0.0'; return; }
+    const best = await fetchNicknameBest(name);
+    bestTimeStartEl.textContent = best.toFixed(1);
+  }
+  nicknameInput.addEventListener('input', ()=>{
+    clearTimeout(nickDebounceTimer);
+    nickDebounceTimer = setTimeout(refreshStartBest, 350);
+  });
+
+  function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    buildBackground();
+  }
+  window.addEventListener('resize', resize);
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- state ----------
+  let state = 'start'; // 'start' | 'playing' | 'over'
+  let player, projectiles, zones, lines;
+  let startTime, elapsed, lastFrame;
+  let projSpawnTimer, zoneSpawnTimer, lineSpawnTimer;
+  let zoneUnlocked, lineUnlocked;
+  let rafId = null;
+
+  function resetGame(){
+    player = {
+      x: canvas.width/2, y: canvas.height/2,
+      tx: canvas.width/2, ty: canvas.height/2,
+      radius: 16, speed: 430,
+      facing: 1, bob: 0
+    };
+    projectiles = [];
+    zones = [];
+    lines = [];
+    startTime = performance.now();
+    elapsed = 0;
+    lastFrame = startTime;
+    projSpawnTimer = 0;
+    zoneSpawnTimer = 0;
+    lineSpawnTimer = 0;
+    zoneUnlocked = false;
+    lineUnlocked = false;
+  }
+
+  // ---------- input ----------
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (e)=>{
+    if(e.button !== 2) return; // right click only
+    e.preventDefault();
+    if(state !== 'playing') return;
+    const rect = canvas.getBoundingClientRect();
+    player.tx = e.clientX - rect.left;
+    player.ty = e.clientY - rect.top;
+  }, {capture:true});
+
+  // ---------- difficulty ----------
+  function difficultyT(){ return elapsed; } // seconds survived
+
+  const ZONE_UNLOCK = 5;   // circular AoE attacks appear after this many seconds
+  const LINE_UNLOCK = 10;  // line beam attacks appear after this many seconds
+
+  function randInterval(){
+    return 3500 + Math.random()*3000; // 3.5s ~ 6.5s, averages ~5s
+  }
+  function projInterval(){
+    const t = difficultyT();
+    return Math.max(180, 500 - t*4); // fast, continuous stream, ramping up over time
+  }
+  function projSpeed(){
+    const t = difficultyT();
+    return Math.min(640, 300 + t*5);
+  }
+  function zoneInterval(){
+    return randInterval();
+  }
+  function lineInterval(){
+    return randInterval();
+  }
+
+  // ---------- spawning ----------
+  function spawnProjectile(){
+    const r = player.radius/2;
+    const side = Math.floor(Math.random()*4);
+    let x,y;
+    const pad = 20;
+    if(side===0){ x = Math.random()*canvas.width; y = -pad; }
+    else if(side===1){ x = canvas.width+pad; y = Math.random()*canvas.height; }
+    else if(side===2){ x = Math.random()*canvas.width; y = canvas.height+pad; }
+    else{ x = -pad; y = Math.random()*canvas.height; }
+
+    // aim roughly at player with a little random spread
+    const spread = (Math.random()-0.5) * 0.5;
+    let ang = Math.atan2(player.y - y, player.x - x) + spread;
+    const spd = projSpeed();
+    projectiles.push({
+      x, y, r,
+      vx: Math.cos(ang)*spd,
+      vy: Math.sin(ang)*spd
+    });
+  }
+
+  function spawnZone(){
+    const margin = 90;
+    const x = margin + Math.random()*(canvas.width - margin*2);
+    const y = margin + Math.random()*(canvas.height - margin*2);
+    const radius = 80 + Math.random()*20;
+    const warn = 950 + Math.random()*750; // 1~1.8s telegraph, lux-ult style
+    zones.push({
+      x, y, radius,
+      warnDuration: warn,
+      warnElapsed: 0,
+      activeDuration: 380,
+      activeElapsed: 0,
+      phase: 'warn'
+    });
+  }
+
+  function spawnLine(){
+    const orientation = Math.floor(Math.random()*3); // 0 horizontal, 1 vertical, 2 diagonal
+    const warn = 900 + Math.random()*700;
+    const half = 30; // beam half-thickness (total thickness 60)
+
+    if(orientation === 0){
+      const y = 80 + Math.random()*(canvas.height-160);
+      lines.push({
+        type:'h', y, half,
+        x1:0, y1:y, x2:canvas.width, y2:y,
+        warnDuration: warn, warnElapsed: 0,
+        activeDuration: 420, activeElapsed: 0,
+        phase:'warn'
+      });
+    } else if(orientation === 1){
+      const x = 80 + Math.random()*(canvas.width-160);
+      lines.push({
+        type:'v', x, half,
+        x1:x, y1:0, x2:x, y2:canvas.height,
+        warnDuration: warn, warnElapsed: 0,
+        activeDuration: 420, activeElapsed: 0,
+        phase:'warn'
+      });
+    } else {
+      // diagonal across the whole canvas
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const x1 = 0, y1 = dir === 1 ? 0 : canvas.height;
+      const x2 = canvas.width, y2 = dir === 1 ? canvas.height : 0;
+      lines.push({
+        type:'d', half, x1, y1, x2, y2,
+        warnDuration: warn, warnElapsed: 0,
+        activeDuration: 420, activeElapsed: 0,
+        phase:'warn'
+      });
+    }
+  }
+
+  function distToSegment(px,py,x1,y1,x2,y2){
+    const dx = x2-x1, dy = y2-y1;
+    const len2 = dx*dx+dy*dy;
+    let t = len2 === 0 ? 0 : ((px-x1)*dx + (py-y1)*dy)/len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t*dx, cy = y1 + t*dy;
+    return Math.hypot(px-cx, py-cy);
+  }
+
+  // ---------- update ----------
+  function update(dt){
+    // move player toward target
+    const dx = player.tx - player.x, dy = player.ty - player.y;
+    const dist = Math.hypot(dx,dy);
+    if(dist > 1){
+      const step = Math.min(dist, player.speed*dt);
+      player.x += dx/dist*step;
+      player.y += dy/dist*step;
+      if(Math.abs(dx) > 4) player.facing = dx > 0 ? 1 : -1;
+      player.bob += dt*14;
+    } else {
+      player.bob += dt*3;
+    }
+    player.x = Math.max(player.radius, Math.min(canvas.width-player.radius, player.x));
+    player.y = Math.max(player.radius, Math.min(canvas.height-player.radius, player.y));
+
+    // spawn timers
+    projSpawnTimer -= dt*1000;
+    if(projSpawnTimer <= 0){
+      spawnProjectile();
+      projSpawnTimer = projInterval();
+    }
+    zoneSpawnTimer -= dt*1000;
+    if(!zoneUnlocked && elapsed >= ZONE_UNLOCK){
+      zoneUnlocked = true;
+      zoneSpawnTimer = 300; // brief delay right after unlock
+    }
+    if(zoneUnlocked && zoneSpawnTimer <= 0){
+      spawnZone();
+      zoneSpawnTimer = zoneInterval();
+    }
+    lineSpawnTimer -= dt*1000;
+    if(!lineUnlocked && elapsed >= LINE_UNLOCK){
+      lineUnlocked = true;
+      lineSpawnTimer = 300; // brief delay right after unlock
+    }
+    if(lineUnlocked && lineSpawnTimer <= 0){
+      spawnLine();
+      lineSpawnTimer = lineInterval();
+    }
+
+    // projectiles
+    for(let i=projectiles.length-1;i>=0;i--){
+      const p = projectiles[i];
+      p.x += p.vx*dt; p.y += p.vy*dt;
+      if(p.x < -60 || p.x > canvas.width+60 || p.y < -60 || p.y > canvas.height+60){
+        projectiles.splice(i,1); continue;
+      }
+      const d = Math.hypot(p.x-player.x, p.y-player.y);
+      if(d < p.r + player.radius){ return true; } // hit
+    }
+
+    // zones
+    for(let i=zones.length-1;i>=0;i--){
+      const z = zones[i];
+      if(z.phase === 'warn'){
+        z.warnElapsed += dt*1000;
+        if(z.warnElapsed >= z.warnDuration){
+          z.phase = 'active';
+        }
+      } else if(z.phase === 'active'){
+        z.activeElapsed += dt*1000;
+        const d = Math.hypot(z.x-player.x, z.y-player.y);
+        if(d < z.radius + player.radius*0.4){ return true; } // hit
+        if(z.activeElapsed >= z.activeDuration){
+          zones.splice(i,1);
+        }
+      }
+    }
+
+    // line beams
+    for(let i=lines.length-1;i>=0;i--){
+      const ln = lines[i];
+      if(ln.phase === 'warn'){
+        ln.warnElapsed += dt*1000;
+        if(ln.warnElapsed >= ln.warnDuration){
+          ln.phase = 'active';
+        }
+      } else if(ln.phase === 'active'){
+        ln.activeElapsed += dt*1000;
+        const d = distToSegment(player.x, player.y, ln.x1, ln.y1, ln.x2, ln.y2);
+        if(d < ln.half + player.radius*0.6){ return true; } // hit
+        if(ln.activeElapsed >= ln.activeDuration){
+          lines.splice(i,1);
+        }
+      }
+    }
+    return false;
+  }
+
+  // ---------- background: procedurally generated deep-space scene ----------
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  let starTwinkles = [];
+
+  function drawNebulaBlob(x, y, r, colorStops){
+    const g = bgCtx.createRadialGradient(x, y, 0, x, y, r);
+    colorStops.forEach(([stop, color]) => g.addColorStop(stop, color));
+    bgCtx.fillStyle = g;
+    bgCtx.beginPath();
+    bgCtx.arc(x, y, r, 0, Math.PI*2);
+    bgCtx.fill();
+  }
+
+  function drawRockSilhouette(x, y, scale, mirror){
+    bgCtx.save();
+    bgCtx.translate(x, y);
+    bgCtx.scale(scale*(mirror?-1:1), scale);
+    bgCtx.fillStyle = 'rgba(10,8,20,0.92)';
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, 60);
+    bgCtx.lineTo(-8, 10);
+    bgCtx.lineTo(-22, -8);
+    bgCtx.lineTo(-14, -38);
+    bgCtx.lineTo(2, -60);
+    bgCtx.lineTo(16, -30);
+    bgCtx.lineTo(10, 0);
+    bgCtx.lineTo(24, 30);
+    bgCtx.lineTo(8, 60);
+    bgCtx.closePath();
+    bgCtx.fill();
+    bgCtx.strokeStyle = 'rgba(150,110,255,0.18)';
+    bgCtx.lineWidth = 1.5;
+    bgCtx.stroke();
+    // small crystal glints jutting from the rock
+    bgCtx.fillStyle = 'rgba(120,220,255,0.75)';
+    [[-10,-6,10],[6,4,14],[-2,20,8]].forEach(([cx,cy,ch])=>{
+      bgCtx.beginPath();
+      bgCtx.moveTo(cx-3, cy);
+      bgCtx.lineTo(cx, cy-ch);
+      bgCtx.lineTo(cx+3, cy);
+      bgCtx.closePath();
+      bgCtx.fill();
+    });
+    bgCtx.restore();
+  }
+
+  function buildBackground(){
+    bgCanvas.width = canvas.width;
+    bgCanvas.height = canvas.height;
+    const W = bgCanvas.width, H = bgCanvas.height;
+    const cx = W/2, cy = H*0.42;
+
+    // deep space gradient base
+    const sky = bgCtx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W,H)*0.75);
+    sky.addColorStop(0, '#2a1a52');
+    sky.addColorStop(0.35, '#1a1038');
+    sky.addColorStop(0.7, '#0f0a24');
+    sky.addColorStop(1, '#060412');
+    bgCtx.fillStyle = sky;
+    bgCtx.fillRect(0, 0, W, H);
+
+    // soft nebula clouds
+    drawNebulaBlob(cx - W*0.18, cy - H*0.12, Math.max(W,H)*0.42, [
+      [0, 'rgba(180,110,255,0.28)'],
+      [0.5, 'rgba(120,70,200,0.14)'],
+      [1, 'rgba(120,70,200,0)']
+    ]);
+    drawNebulaBlob(cx + W*0.22, cy + H*0.18, Math.max(W,H)*0.38, [
+      [0, 'rgba(90,140,255,0.22)'],
+      [0.5, 'rgba(70,90,200,0.1)'],
+      [1, 'rgba(70,90,200,0)']
+    ]);
+
+    // bright central flare (distant star / supernova core)
+    drawNebulaBlob(cx, cy, Math.min(W,H)*0.32, [
+      [0, 'rgba(255,255,255,0.9)'],
+      [0.15, 'rgba(230,200,255,0.55)'],
+      [0.4, 'rgba(170,110,255,0.22)'],
+      [1, 'rgba(170,110,255,0)']
+    ]);
+    bgCtx.save();
+    bgCtx.globalCompositeOperation = 'lighter';
+    bgCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+    bgCtx.lineWidth = 2;
+    for(let i=0;i<6;i++){
+      const ang = (i/6)*Math.PI*2;
+      bgCtx.beginPath();
+      bgCtx.moveTo(cx, cy);
+      bgCtx.lineTo(cx + Math.cos(ang)*Math.min(W,H)*0.4, cy + Math.sin(ang)*Math.min(W,H)*0.4);
+      bgCtx.stroke();
+    }
+    bgCtx.restore();
+
+    // starfield
+    const starCount = Math.floor((W*H)/2600);
+    for(let i=0;i<starCount;i++){
+      const x = Math.random()*W, y = Math.random()*H;
+      const r = Math.random()*1.4 + 0.3;
+      bgCtx.fillStyle = `rgba(255,255,255,${0.25 + Math.random()*0.55})`;
+      bgCtx.beginPath();
+      bgCtx.arc(x, y, r, 0, Math.PI*2);
+      bgCtx.fill();
+    }
+
+    // distant rock/crystal formations framing the bottom edges
+    drawRockSilhouette(W*0.06, H*1.02, 1.1, false);
+    drawRockSilhouette(W*0.18, H*1.05, 0.8, true);
+    drawRockSilhouette(W*0.94, H*1.02, 1.1, true);
+    drawRockSilhouette(W*0.82, H*1.05, 0.8, false);
+
+    // ground haze at the very bottom so the player reads clearly
+    const groundFade = bgCtx.createLinearGradient(0, H*0.85, 0, H);
+    groundFade.addColorStop(0, 'rgba(6,4,16,0)');
+    groundFade.addColorStop(1, 'rgba(6,4,16,0.55)');
+    bgCtx.fillStyle = groundFade;
+    bgCtx.fillRect(0, H*0.85, W, H*0.15);
+
+    // twinkle star layer (redrawn dynamically each frame)
+    starTwinkles = [];
+    const twinkleCount = Math.floor((W*H)/9000);
+    for(let i=0;i<twinkleCount;i++){
+      starTwinkles.push({
+        x: Math.random()*W, y: Math.random()*H*0.8,
+        r: Math.random()*1.6 + 0.6,
+        phase: Math.random()*Math.PI*2,
+        speed: 1.5 + Math.random()*2.5
+      });
+    }
+  }
+
+  let bgTime = 0;
+  function updateStars(dt){
+    bgTime += dt;
+  }
+  function drawStars(){
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for(const s of starTwinkles){
+      const a = 0.35 + 0.5*Math.abs(Math.sin(bgTime*s.speed + s.phase));
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawPlayer(){
+    ctx.save();
+    ctx.shadowColor = 'rgba(79,227,212,0.9)';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#4fe3d4';
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius+4, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+
+    // move target marker
+    if(Math.hypot(player.tx-player.x, player.ty-player.y) > 2){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(79,227,212,0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(player.tx, player.ty, 8, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawProjectiles(){
+    for(const p of projectiles){
+      const ang = Math.atan2(p.vy, p.vx);
+      const len = p.r * 4.6;   // bolt length
+      const wid = p.r * 1.7;   // bolt width
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+
+      // trailing streak behind the bolt
+      const trailLen = len * 2.4;
+      const trailGrad = ctx.createLinearGradient(-trailLen, 0, -wid*0.3, 0);
+      trailGrad.addColorStop(0, 'rgba(70,200,255,0)');
+      trailGrad.addColorStop(1, 'rgba(140,235,255,0.55)');
+      ctx.fillStyle = trailGrad;
+      ctx.beginPath();
+      ctx.moveTo(-trailLen, 0);
+      ctx.lineTo(-wid*0.35, -wid*0.35);
+      ctx.lineTo(-wid*0.35, wid*0.35);
+      ctx.closePath();
+      ctx.fill();
+
+      // outer glow
+      ctx.shadowColor = 'rgba(70,200,255,0.95)';
+      ctx.shadowBlur = 18;
+
+      // bolt body: elongated diamond tapering to a point at the front
+      const bodyGrad = ctx.createLinearGradient(-len*0.55, 0, len*0.45, 0);
+      bodyGrad.addColorStop(0, '#1e6fff');
+      bodyGrad.addColorStop(0.55, '#7ef9ff');
+      bodyGrad.addColorStop(1, '#eafeff');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(len*0.45, 0);              // sharp tip (front)
+      ctx.lineTo(len*0.02, -wid*0.5);
+      ctx.lineTo(-len*0.4, -wid*0.28);
+      ctx.lineTo(-len*0.4, wid*0.28);
+      ctx.lineTo(len*0.02, wid*0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // bright core line for extra "energy bolt" pop
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(1, wid*0.14);
+      ctx.beginPath();
+      ctx.moveTo(-len*0.35, 0);
+      ctx.lineTo(len*0.4, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  function drawZones(){
+    for(const z of zones){
+      if(z.phase === 'warn'){
+        const prog = z.warnElapsed / z.warnDuration; // 0 -> 1
+        ctx.save();
+        // outer telegraph ring, pulsing
+        const pulse = 0.6 + 0.4*Math.sin(performance.now()/90);
+        ctx.strokeStyle = `rgba(185,103,255,${0.35 + 0.35*pulse})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10,8]);
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // fill-in progress arc showing imminent activation (like a cast bar)
+        ctx.strokeStyle = 'rgba(240,193,255,0.9)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius-10, -Math.PI/2, -Math.PI/2 + prog*Math.PI*2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(185,103,255,${0.08 + 0.1*prog})`;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.shadowColor = 'rgba(240,193,255,0.9)';
+        ctx.shadowBlur = 30;
+        const fade = 1 - (z.activeElapsed / z.activeDuration)*0.4;
+        ctx.fillStyle = `rgba(240,193,255,${0.75*fade})`;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawLines(){
+    for(const ln of lines){
+      if(ln.phase === 'warn'){
+        const prog = ln.warnElapsed / ln.warnDuration;
+        const pulse = 0.5 + 0.5*Math.sin(performance.now()/80);
+        ctx.save();
+        ctx.strokeStyle = `rgba(185,103,255,${0.3 + 0.4*pulse})`;
+        ctx.lineWidth = 2 + prog*2;
+        ctx.setLineDash([14,10]);
+        ctx.beginPath();
+        ctx.moveTo(ln.x1, ln.y1);
+        ctx.lineTo(ln.x2, ln.y2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const fade = 1 - (ln.activeElapsed/ln.activeDuration)*0.35;
+        ctx.save();
+        ctx.shadowColor = 'rgba(240,193,255,0.95)';
+        ctx.shadowBlur = 26;
+        ctx.strokeStyle = `rgba(240,193,255,${0.85*fade})`;
+        ctx.lineWidth = ln.half*2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ln.x1, ln.y1);
+        ctx.lineTo(ln.x2, ln.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function render(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bgCanvas,0,0);
+    drawStars();
+    drawZones();
+    drawLines();
+    drawProjectiles();
+    drawPlayer();
+  }
+
+  // ---------- loop ----------
+  function loop(now){
+    const dt = Math.min(0.05, (now - lastFrame)/1000);
+    lastFrame = now;
+    elapsed = (now - startTime)/1000;
+
+    const hit = update(dt);
+    updateStars(dt);
+    render();
+
+    hudTime.textContent = elapsed.toFixed(1);
+    const arcProgress = Math.min(1, elapsed/60); // fills over first 60s as visual danger gauge
+    dangerArc.style.strokeDashoffset = String(ARC_LEN * (1-arcProgress));
+
+    if(hit){
+      endGame();
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ---------- flow ----------
+  function startGame(){
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    resetGame();
+    state = 'playing';
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  async function endGame(){
+    state = 'over';
+    cancelAnimationFrame(rafId);
+    hud.classList.add('hidden');
+    const survived = elapsed;
+    finalTimeEl.textContent = survived.toFixed(1);
+    dangerArc.style.strokeDashoffset = String(ARC_LEN);
+
+    const { isNew, best } = await saveNicknameRecord(currentNickname, survived);
+    bestTimeEndEl.textContent = best.toFixed(1);
+    newBestTag.classList.toggle('hidden', !isNew);
+
+    const leaderboard = await fetchLeaderboard(10);
+    renderLeaderboard(leaderboard);
+
+    gameOverScreen.classList.remove('hidden');
+  }
+
+  function backToStart(){
+    gameOverScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    state = 'start';
+    refreshStartBest();
+  }
+
+  startBtn.addEventListener('click', ()=>{
+    let name = nicknameInput.value.trim();
+    if(!name){ name = '플레이어' + Math.floor(100 + Math.random()*900); }
+    name = name.slice(0,10);
+    currentNickname = name;
+    nicknameInput.value = name;
+    saveLastNickname(name);
+    startGame();
+  });
+  retryBtn.addEventListener('click', backToStart);
+  resetLbBtn.addEventListener('click', async ()=>{
+    const ok = window.confirm('모든 사용자의 리더보드 기록을 초기화할까요? 이 작업은 되돌릴 수 없습니다.');
+    if(!ok) return;
+    resetLbBtn.disabled = true;
+    resetLbBtn.textContent = '초기화 중...';
+    await clearLeaderboard();
+    renderLeaderboard([]);
+    bestTimeEndEl.textContent = '0.0';
+    newBestTag.classList.add('hidden');
+    resetLbBtn.disabled = false;
+    resetLbBtn.textContent = '리더보드 초기화';
+  });
+
+  loadLastNickname().then(refreshStartBest);
+  resize();
+})();
+</script>
+</body>
+</html>
